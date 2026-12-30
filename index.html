@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Smart Irrigation</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef3f1;--card:#fff;--ink:#132e35;--mut:#557078;--line:#cfdcd8;--eau:#0b7fa8;--feuille:#3f7d3a;--alerte:#b3411f;--sol:#8a6444;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f2025;--card:#172d33;--ink:#e4f0ee;--mut:#9bb5ba;--line:#2c474e;--eau:#46b9df;--feuille:#83c477;--alerte:#f08a66;--sol:#a57d5b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f2025;--card:#172d33;--ink:#e4f0ee;--mut:#9bb5ba;--line:#2c474e;--eau:#46b9df;--feuille:#83c477;--alerte:#f08a66;--sol:#a57d5b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Bricolage Grotesque',system-ui,sans-serif}
+.w{max-width:64rem;margin:auto;padding:1rem}
+header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.75rem;align-items:center}
+h1{margin:0;font-size:1.6rem}h2{font-size:1.1rem;margin:0 0 .6rem}
+button,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:.4rem .8rem;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--eau);outline-offset:2px}
+.row{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center}
+.sol{position:relative;height:15rem;margin:1rem 0;border-radius:10px;overflow:hidden;background:var(--sol);color:#fff}
+.eau{position:absolute;bottom:0;left:0;right:0;background:#0b6f95;transition:height .6s}
+.seuil{position:absolute;left:0;right:0;border-top:2px dashed #fff;font-size:.85rem;text-align:right;padding-right:.6rem}
+.val{position:absolute;left:1.2rem;top:.8rem;text-shadow:0 1px 4px #000a}.val b{font-size:4rem;line-height:1;display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1rem;margin-bottom:1rem}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem;min-width:0}
+dl{display:grid;grid-template-columns:1fr auto;gap:.3rem;margin:0}dt{color:var(--mut)}dd{margin:0;font-weight:700;text-align:right}
+ul{padding-left:1.1rem;margin:0}input[type=range]{width:100%;accent-color:var(--eau)}
+.al{color:var(--alerte)}.ok{color:var(--feuille)}small{color:var(--mut)}
+svg{width:100%;height:8rem}p{max-width:70ch}
+</style>
+</head>
+<body>
+<div class="w">
+<header>
+<h1>Smart Irrigation</h1>
+<nav class="row"><button id="nDash" aria-pressed="true">Tableau de bord</button><button id="nProj" aria-pressed="false">Le projet</button></nav>
+</header>
+
+<main id="dash">
+<p><small>Démonstration avec des données simulées. Une seconde représente 15 minutes.</small></p>
+<div class="row">
+<label>Culture <select id="crop"><option value="45">Tomate</option><option value="35">Olivier</option><option value="55">Menthe</option></select></label>
+<button id="rain" aria-pressed="false">Pluie annoncée</button>
+<button id="heat" aria-pressed="false">Forte chaleur</button>
+<button id="fault" aria-pressed="false">Panne de capteur</button>
+</div>
+<div class="sol">
+<div class="eau" id="eau"></div><div class="seuil" id="seuil"></div>
+<div class="val">Humidité du sol<b id="hum"></b><span id="etat" aria-live="polite"></span></div>
+</div>
+<div class="grid">
+<section><h2>Commande de la pompe</h2>
+<div class="row" id="modes"><button data-m="auto" aria-pressed="true">Automatique</button><button data-m="man" aria-pressed="false">Manuel</button><button data-m="prog" aria-pressed="false">Programmé</button></div>
+<p id="aide"></p>
+<button id="pump">Démarrer la pompe</button>
+<p><label>Seuil d’arrosage : <b id="sv"></b><input type="range" id="th" min="20" max="70"></label></p>
+</section>
+<section><h2>Mesures en direct</h2><dl>
+<dt>Température de l’air</dt><dd id="temp"></dd><dt>Humidité de l’air</dt><dd id="air"></dd>
+<dt>Niveau du réservoir</dt><dd id="tank"></dd><dt>Eau utilisée</dt><dd id="used"></dd>
+<dt>Économie estimée</dt><dd id="eco" class="ok"></dd></dl>
+<p><button id="fill">Remplir le réservoir</button></p></section>
+</div>
+<div class="grid">
+<section><h2>Évolution de l’humidité</h2><svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Courbe de l’humidité du sol"><polyline id="curve" fill="none" stroke="var(--eau)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></section>
+<section><h2>Alertes</h2><ul id="alerts"></ul></section>
+<section><h2>Historique des arrosages</h2><ul id="hist"><li>Aucun arrosage pour le moment</li></ul></section>
+</div>
+</main>
+
+<main id="proj" hidden>
+<h2 style="margin-top:1.5rem">Arroser seulement quand c’est nécessaire</h2>
+<p>Au Maroc, le stress hydrique impose de rationaliser l’usage de l’eau. Notre système mesure les conditions du sol et de l’air, analyse les données puis déclenche ou suspend l’irrigation.</p>
+<div class="grid">
+<section><h2>Fonctionnement</h2><ol><li>Les capteurs mesurent le sol et l’air.</li><li>L’ESP32 transmet les données par Wi-Fi et MQTT.</li><li>Le serveur les nettoie et les stocke.</li><li>Les règles et la météo décident de l’arrosage.</li><li>L’application web affiche l’état et les alertes.</li></ol></section>
+<section><h2>Technologies envisagées</h2><ul><li>ESP32 ou Arduino, DHT22, capteur de sol, relais, pompe ou électrovanne</li><li>MQTT (Mosquitto)</li><li>Python, Flask, C/C++</li><li>pandas, NumPy, scikit-learn</li><li>MongoDB (à confirmer)</li></ul></section>
+<section><h2>Équipe</h2><p>AIT BABA TAHA<br>ALAE YEAALAOUI</p><p>Encadrant : Pr. Youness Abouqora<br><small>École Supérieure de Technologie de Kénitra, Université Ibn Tofaïl</small></p></section>
+</div>
+</main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let h=42,tank=100,used=0,on=false,manual=false,mode='auto',t=0,start=0,pts=[];
+const flag={rain:false,heat:false,fault:false};
+const clock=()=>{const m=(6*60+t*15)%1440;return String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+function setPump(v){
+ if(v===on)return;
+ on=v;
+ if(v)start=used;
+ else{const l=$('hist');if(!l.dataset.n){l.textContent='';l.dataset.n=1}
+  const li=document.createElement('li');li.textContent=`${clock()} : ${(used-start).toFixed(0)} L`;l.prepend(li);while(l.children.length>5)l.lastChild.remove()}
+}
+function decide(){
+ const th=+$('th').value;
+ if(tank<=0)return setPump(false);
+ if(mode==='man')return setPump(manual);
+ if(mode==='prog'){const m=(6*60+t*15)%1440;return setPump(m>=360&&m<420)}
+ if(flag.fault||flag.rain)return setPump(false);
+ if(h<th)setPump(true);else if(h>=th+12)setPump(false);
+}
+function render(){
+ const th=+$('th').value,al=[];
+ $('hum').textContent=flag.fault?'?':Math.round(h)+' %';
+ $('eau').style.height=(flag.fault?0:h)+'%';
+ $('seuil').style.bottom=th+'%';$('seuil').textContent='Seuil '+th+' %';$('sv').textContent=th+' %';
+ $('etat').textContent=on?'Arrosage en cours':'Pompe arrêtée';
+ $('pump').disabled=mode!=='man';$('pump').textContent=manual?'Arrêter la pompe':'Démarrer la pompe';
+ $('aide').textContent={auto:flag.rain?'Arrosage suspendu : pluie annoncée.':'La pompe suit le seuil d’humidité.',man:'Vous commandez la pompe.',prog:'Arrosage chaque jour de 06:00 à 07:00.'}[mode];
+ $('temp').textContent=(flag.heat?38:24)+' °C';$('air').textContent=(flag.rain?78:flag.heat?28:52)+' %';
+ $('tank').textContent=Math.round(tank)+' %';$('used').textContent=used.toFixed(0)+' L';
+ const classic=t*1.5;
+ $('eco').textContent=classic>used?Math.round((1-used/classic)*100)+' %':'0 %';
+ if(flag.fault)al.push('Capteur d’humidité hors service. En mode automatique, la pompe reste arrêtée.');
+ if(tank<20)al.push('Réservoir bas : remplissez-le.');
+ if(h>80)al.push('Arrosage inhabituel : sol saturé.');
+ $('alerts').innerHTML=al.length?al.map(a=>`<li class="al">${a}</li>`).join(''):'<li class="ok">Aucune anomalie détectée</li>';
+ $('curve').setAttribute('points',pts.map((v,i)=>`${i*5},${100-v}`).join(' '));
+}
+function step(){
+ t++;decide();
+ if(on){h+=3;used+=5;tank=Math.max(0,tank-1)}
+ h=Math.max(5,Math.min(95,h-(flag.heat?1.4:.7)));
+ pts.push(h);if(pts.length>61)pts.shift();
+ render();
+}
+const refresh=()=>{decide();render()};
+for(const k in flag)$(k).onclick=e=>{flag[k]=!flag[k];e.target.setAttribute('aria-pressed',flag[k]);refresh()};
+document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;manual=false;document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed',x===b));refresh()});
+$('pump').onclick=()=>{manual=!manual;refresh()};
+$('fill').onclick=()=>{tank=100;refresh()};
+$('crop').onchange=e=>{$('th').value=e.target.value;refresh()};
+$('th').oninput=refresh;
+const show=p=>{$('dash').hidden=p;$('proj').hidden=!p;$('nDash').setAttribute('aria-pressed',!p);$('nProj').setAttribute('aria-pressed',p)};
+$('nDash').onclick=()=>show(false);$('nProj').onclick=()=>show(true);
+$('th').value=45;refresh();setInterval(step,1000);
+</script>
+</body>
+</html>
